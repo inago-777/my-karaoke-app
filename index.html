@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カラオケお題メーカー Pro</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #fdf6e3; text-align: center; color: #5d4037; padding: 10px; }
+        .container { max-width: 500px; margin: 0 auto; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .character { font-size: 50px; margin: 10px; }
+        input, button, textarea { padding: 10px; margin: 5px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; }
+        button { background-color: #ff8c00; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #e67e22; }
+        .setting-section { background: #f9f9f9; padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: left; }
+        .setting-section h3 { margin-top: 0; font-size: 16px; border-bottom: 2px solid #ff8c00; display: inline-block; }
+        .result-area { font-size: 20px; font-weight: bold; color: #d35400; background: #fff3e0; padding: 20px; border-radius: 15px; margin: 20px 0; min-height: 120px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .search-buttons { margin-top: 15px; display: flex; gap: 10px; display: none; }
+        .search-buttons button { font-size: 12px; padding: 8px 15px; }
+        .btn-yt { background-color: #ff0000; }
+        .btn-gg { background-color: #4285f4; }
+        .user-card { background: #fff9f0; padding: 15px; margin-bottom: 10px; border-radius: 10px; border-left: 5px solid #ff8c00; display: flex; flex-direction: column; gap: 10px; }
+        .user-info { display: flex; justify-content: space-between; align-items: center; }
+        .user-controls { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.5); padding: 5px; border-radius: 5px; }
+        textarea { width: 95%; height: 150px; resize: vertical; }
+        .mode-switch { font-size: 12px; display: flex; gap: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="character">🎤✨</div>
+    <h1>カラオケお題メーカー</h1>
+
+    <div class="setting-section">
+        <h3>1. お題リストを編集</h3><br>
+        <textarea id="themeMaster">男性ボーカルの曲
+女性ボーカルの曲
+アニメ主題歌
+ドラマ主題歌
+夏に聞きたい曲
+冬に聞きたい曲
+卒業ソング
+全部日本語の曲
+全部英語の曲
+一番得意な曲
+流行った曲</textarea>
+    </div>
+
+    <div class="setting-section">
+        <h3>2. メンバーを追加</h3><br>
+        <input type="text" id="userName" placeholder="名前" style="width: 80px;">
+        <input type="number" id="yearStart" value="2000" style="width: 60px;"> 〜 
+        <input type="number" id="yearEnd" value="2024" style="width: 60px;">
+        <button onclick="addUser()">追加</button>
+    </div>
+
+    <div class="result-area">
+        <div id="display">準備ができたらボタンを押してね！</div>
+        <div id="searchSection" class="search-buttons">
+            <button class="btn-yt" onclick="searchMusic('youtube')">YouTubeで検索</button>
+            <button class="btn-gg" onclick="searchMusic('google')">Googleで検索</button>
+        </div>
+    </div>
+
+    <div id="userList">
+        <h3 style="text-align:left;">3. 順番にお題を出す</h3>
+    </div>
+</div>
+
+<script>
+    let users = [];
+    let currentSearchQuery = "";
+
+    function addUser() {
+        const name = document.getElementById('userName').value;
+        const start = document.getElementById('yearStart').value;
+        const end = document.getElementById('yearEnd').value;
+        if(!name) return alert("名前を入れてね！");
+        users.push({ name: name, start: start, end: end, useYear: true, useTheme: true });
+        document.getElementById('userName').value = "";
+        updateUserList();
+    }
+
+    function updateUserList() {
+        const listDiv = document.getElementById('userList');
+        listDiv.innerHTML = "<h3 style='text-align:left;'>3. 順番にお題を出す</h3>";
+        users.forEach((user, index) => {
+            const div = document.createElement('div');
+            div.className = 'user-card';
+            div.innerHTML = `
+                <div class="user-info">
+                    <strong>${user.name} <span style="font-size:12px; color:#888;">(${user.start}-${user.end})</span></strong>
+                    <button onclick="generateTheme(${index})">お題を出す</button>
+                </div>
+                <div class="user-controls">
+                    <div class="mode-switch">
+                        <label><input type="checkbox" ${user.useYear ? 'checked' : ''} onchange="toggleMode(${index}, 'useYear')"> 年代</label>
+                        <label><input type="checkbox" ${user.useTheme ? 'checked' : ''} onchange="toggleMode(${index}, 'useTheme')"> お題</label>
+                    </div>
+                    <button onclick="removeUser(${index})" style="background:#ccc; padding:2px 8px; font-size:10px;">削除</button>
+                </div>
+            `;
+            listDiv.appendChild(div);
+        });
+    }
+
+    function toggleMode(index, prop) { users[index][prop] = !users[index][prop]; }
+    function removeUser(index) { users.splice(index, 1); updateUserList(); }
+
+    function generateTheme(index) {
+        const user = users[index];
+        const display = document.getElementById('display');
+        const searchSection = document.getElementById('searchSection');
+        const themes = document.getElementById('themeMaster').value.split('\n').filter(t => t.trim() !== "");
+
+        if (!user.useYear && !user.useTheme) return alert("設定を確認してね！");
+
+        searchSection.style.display = "none";
+        let queryParts = [];
+        let displayParts = [];
+
+        if (user.useYear) {
+            const year = Math.floor(Math.random() * (parseInt(user.end) - parseInt(user.start) + 1)) + parseInt(user.start);
+            queryParts.push(year + "年");
+            displayParts.push(`【${year}年】`);
+        }
+        if (user.useTheme && themes.length > 0) {
+            const randomTheme = themes[Math.floor(Math.random() * themes.length)];
+            queryParts.push(randomTheme);
+            displayParts.push(`【${randomTheme}】`);
+        }
+
+        if (user.useYear && !user.useTheme) {
+            currentSearchQuery = queryParts.join(" ") + " ヒット曲";
+        } else {
+            currentSearchQuery = queryParts.join(" ");
+        }
+
+        display.innerText = "抽選中...";
+        setTimeout(() => {
+            display.innerHTML = `${user.name}さんへのお題：<br><span style="font-size: 24px;">${displayParts.join(" の ")}</span>`;
+            searchSection.style.display = "flex";
+        }, 400);
+    }
+
+    function searchMusic(platform) {
+        let url = (platform === 'youtube') 
+            ? `https://www.youtube.com/results?search_query=${encodeURIComponent(currentSearchQuery)}`
+            : `https://www.google.com/search?q=${encodeURIComponent(currentSearchQuery)}`;
+        window.open(url, '_blank');
+    }
+</script>
+</body>
+</html>
